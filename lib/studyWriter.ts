@@ -63,8 +63,10 @@ Style: plain, short sentences; American spelling; no em dashes (use commas, colo
 
 export type RecentStudy = { title: string | null; ref: string | null };
 
-// Accepts either name for the key (Vercel has CLAUDE_API_KEY).
-export const anthropicKey = () => process.env.ANTHROPIC_API_KEY || process.env.CLAUDE_API_KEY;
+// Accepts any of these names for the key. Vercel has CLAUDE_API_KEY_NEW (Dec 9 2026,
+// replacing CLAUDE_API_KEY after Anthropic rejected it with 401 invalid x-api-key).
+export const anthropicKey = () =>
+  process.env.ANTHROPIC_API_KEY || process.env.CLAUDE_API_KEY_NEW || process.env.CLAUDE_API_KEY;
 
 export async function writeStudy(opts: { date: string; pillar: string; recent: RecentStudy[] }): Promise<StudyContent> {
   const key = anthropicKey();
