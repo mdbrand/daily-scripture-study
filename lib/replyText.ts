@@ -24,3 +24,34 @@ export function stripQuoted(text: string): string {
   }
   return out.join('\n').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
 }
+
+// Some mail apps (Apple Mail on iPhone, Dec 2026) send a reply as HTML only, with no plain-text part.
+// Turns that HTML into the text the reader typed: everything from the first quoted block on is dropped
+// (Apple Mail <blockquote type="cite">, Gmail <div class="gmail_quote">, Outlook's reply header), then
+// tags become line breaks or nothing. stripQuoted still runs after this.
+const QUOTED_HTML = /<blockquote\b|<div[^>]*class="[^"]*gmail_quote|<div[^>]*id="(?:divRplyFwdMsg|appendonsend)"|<hr\b/i;
+
+export function htmlToText(html: string): string {
+  let h = html;
+  const cut = h.search(QUOTED_HTML);
+  if (cut >= 0) h = h.slice(0, cut);
+  h = h
+    .replace(/<(head|style|script|title)\b[\s\S]*?<\/\1>/gi, '')
+    .replace(/<br\b[^>]*>/gi, '\n')
+    .replace(/<\/?(p|div|li|tr|h[1-6])\b[^>]*>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;|&#39;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&amp;/gi, '&');
+  return h.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+// The reader's words from an inbound email: the plain-text part when there is one, else the HTML part.
+export function replyBody(text: string | null | undefined, html: string | null | undefined): string {
+  return text && text.trim() ? text : html ? htmlToText(html) : '';
+}

@@ -1,5 +1,6 @@
 import { after, NextResponse } from 'next/server';
 import { handleReply, senderAddress } from '@/lib/reflections';
+import { replyBody } from '@/lib/replyText';
 import { recordReply, recordWebhook } from '@/lib/emailEvents';
 import { verifyResendWebhook } from '@/lib/webhookVerify';
 import { LEGAL } from '@/lib/legal';
@@ -77,7 +78,7 @@ export async function POST(req: Request) {
       to: forwardTo.split(',').map((s) => s.trim()),
       reply_to: sender,
       subject: `[Morning Lamp] ${email.subject || '(no subject)'}`,
-      text: banner + (email.text || ''),
+      text: banner + replyBody(email.text, email.html),
       html: email.html
         ? `<p style="font-family:Arial,sans-serif;font-size:13px;color:#5b676d;border-bottom:1px solid #ddd;padding-bottom:8px;margin-bottom:16px;">From: ${escapeHtml(email.from)}<br>To: ${escapeHtml(email.to.join(', '))}</p>${email.html}`
         : undefined,
@@ -92,8 +93,10 @@ export async function POST(req: Request) {
     // Any note back from a subscriber counts as a reply on the engagement page.
     await recordReply(senderAddress(sender), `reply-${event.data.email_id}`);
     try {
-      const r = await handleReply(sender, email.text);
+      // iPhone Mail replies can arrive as HTML only (no text part): read the HTML then, or the note is lost.
+      const r = await handleReply(sender, replyBody(email.text, email.html));
       if (r.handled) console.log('inbound: reflection', r);
+      else console.warn('inbound: reply not used', senderAddress(sender), r.reason);
     } catch (e) {
       console.error('inbound: reflection', e);
     }
